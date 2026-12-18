@@ -170,4 +170,28 @@ class QuestionAndAnswerServiceTest {
         // Verify that CODING was explicitly sent to GeminiService
         verify(geminiService).generateQuestions(eq("Java Developer"), eq("CODING"), eq("MEDIUM"), anyString(), anyList(), eq(5));
     }
+
+    @Test
+    void testQuestionGenerationFallsBackLocallyWhenGeminiThrows() {
+        Interview technicalInterview = new Interview();
+        technicalInterview.setType("TECHNICAL");
+        technicalInterview.setDifficulty("MEDIUM");
+        technicalInterview.setJobRole("Java Developer");
+
+        when(interviewRepository.findById(70L)).thenReturn(Optional.of(technicalInterview));
+        when(questionRepository.findAll()).thenReturn(List.of());
+        when(geminiService.generateQuestions(anyString(), anyString(), anyString(), anyString(), anyList(), anyInt()))
+                .thenThrow(new org.springframework.web.server.ResponseStatusException(
+                        org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR,
+                        "Gemini API key is not configured"
+                ));
+        when(questionRepository.save(any(Question.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        List<Question> saved = questionService.generateQuestionsForInterview(70L, null, 5, "dev@test.com", "Java Developer");
+
+        assertEquals(5, saved.size());
+        assertEquals(1, saved.get(0).getQuestionOrder());
+        assertEquals(5, saved.get(4).getQuestionOrder());
+        verify(questionRepository, times(5)).save(any(Question.class));
+    }
 }

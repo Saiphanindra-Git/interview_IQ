@@ -8,7 +8,7 @@ const api = axios.create({
   headers: {
     'ngrok-skip-browser-warning': 'true',
   },
-  timeout: 30000,
+  timeout: 60000,
 });
 
 // Session Auth Helper (Stores credentials in sessionStorage for current session)

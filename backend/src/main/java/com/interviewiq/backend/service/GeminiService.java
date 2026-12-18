@@ -4,9 +4,11 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
+import java.time.Duration;
 import java.util.*;
 
 @Service
@@ -16,6 +18,14 @@ public class GeminiService {
     private String apiKey;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
+    private final RestClient restClient = createRestClient();
+
+    private static RestClient createRestClient() {
+        SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
+        requestFactory.setConnectTimeout(Duration.ofSeconds(5));
+        requestFactory.setReadTimeout(Duration.ofSeconds(12));
+        return RestClient.builder().requestFactory(requestFactory).build();
+    }
 
     public static class EvaluationResult {
         private final double score;
@@ -645,7 +655,7 @@ public class GeminiService {
         System.out.println("[GeminiService.generateQuestions] START -> jobRole='" + jobRole + "', type='" + type + "', difficulty='" + difficulty + "', apiKeyPresent=" + (apiKey != null && !apiKey.trim().isEmpty()));
 
         if (apiKey == null || apiKey.trim().isEmpty()) {
-            System.err.println("[GeminiService.generateQuestions] ERROR: Gemini API key is missing.");
+            System.out.println("[GeminiService.generateQuestions] GEMINI_API_KEY not configured; falling back to local question bank.");
             throw new org.springframework.web.server.ResponseStatusException(
                     org.springframework.http.HttpStatus.INTERNAL_SERVER_ERROR,
                     "Gemini API key is not configured in application.properties or GEMINI_API_KEY environment variable."
@@ -864,12 +874,10 @@ public class GeminiService {
 
     private String callGemini(String prompt) {
         String[] models = {
-                "gemini-flash-latest",
-                "gemini-3.5-flash",
-                "gemini-3.7-flash",
-                "gemini-3.5-flash-lite",
                 "gemini-3-flash-preview",
-                "gemini-3.6-flash"
+                "gemini-3.5-flash-lite",
+                "gemini-flash-latest",
+                "gemini-3.7-flash"
         };
         Exception lastException = null;
 
@@ -878,8 +886,6 @@ public class GeminiService {
                         Map.of("parts", List.of(Map.of("text", prompt)))
                 )
         );
-
-        RestClient restClient = RestClient.create();
 
         for (String model : models) {
             try {
